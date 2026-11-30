@@ -63,6 +63,61 @@ export function createGoogleOAuthClient() {
   return client;
 }
 
+const GOOGLE_OAUTH_STATE_TTL_SECONDS = 5 * 60;
+
+/**
+ * OAuth callbacks are top-level redirects from Google, so they may not carry
+ * the cross-site session cookie used by the frontend/API. Sign a short-lived
+ * proof here after requireAdmin() has authorized the user.
+ */
+export function createGoogleOAuthState(userId) {
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  if (!clientSecret) throw new Error('Chưa cấu hình GOOGLE_CLIENT_SECRET.');
+
+  const now = Math.floor(Date.now() / 1000);
+  const payload = Buffer.from(JSON.stringify({
+    sub: userId,
+    iat: now,
+    exp: now + GOOGLE_OAUTH_STATE_TTL_SECONDS,
+    nonce: crypto.randomBytes(16).toString('base64url'),
+  })).toString('base64url');
+  const signature = crypto.createHmac('sha256', clientSecret).update(payload).digest('base64url');
+  return `${payload}.${signature}`;
+}
+
+export function verifyGoogleOAuthState(state) {
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  if (!clientSecret || typeof state !== 'string') return false;
+
+  const [payload, signature, extra] = state.split('.');
+  if (!payload || !signature || extra !== undefined) return false;
+
+  const expected = crypto.createHmac('sha256', clientSecret).update(payload).digest();
+  let actual;
+  try {
+    actual = Buffer.from(signature, 'base64url');
+  } catch {
+    return false;
+  }
+  if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) return false;
+
+  try {
+    const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    const now = Math.floor(Date.now() / 1000);
+    return typeof claims.sub === 'string'
+      && claims.sub.length > 0
+      && typeof claims.nonce === 'string'
+      && claims.nonce.length > 0
+      && Number.isInteger(claims.iat)
+      && Number.isInteger(claims.exp)
+      && claims.iat <= now + 30
+      && claims.exp > now
+      && claims.exp - claims.iat <= GOOGLE_OAUTH_STATE_TTL_SECONDS;
+  } catch {
+    return false;
+  }
+}
+
 function encryptionKey() {
   const value = process.env.GOOGLE_TOKEN_ENCRYPTION_KEY;
   if (!value) throw new Error('Chưa cấu hình GOOGLE_TOKEN_ENCRYPTION_KEY.');

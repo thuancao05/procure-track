@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth';
-import { createGoogleOAuthClient, GOOGLE_SCOPES } from '@/lib/google-auth';
+import { createGoogleOAuthClient, createGoogleOAuthState, GOOGLE_SCOPES } from '@/lib/google-auth';
 
 export async function GET() {
-  const { errorResponse } = await requireAdmin();
+  const { user, errorResponse } = await requireAdmin();
   if (errorResponse) return errorResponse;
 
   try {
@@ -12,6 +12,7 @@ export async function GET() {
       access_type: 'offline',
       prompt: 'consent',
       scope: GOOGLE_SCOPES,
+      state: createGoogleOAuthState(user.id),
     });
     return NextResponse.json({ success: true, url });
   } catch (error) {

@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/auth';
-import { createGoogleOAuthClient, saveGoogleRefreshToken } from '@/lib/google-auth';
+import { createGoogleOAuthClient, saveGoogleRefreshToken, verifyGoogleOAuthState } from '@/lib/google-auth';
 
 function redirectToFrontend(params) {
   const origin = process.env.FRONTEND_ORIGIN || 'http://localhost:5173';
@@ -10,10 +9,11 @@ function redirectToFrontend(params) {
 }
 
 export async function GET(request) {
-  const { errorResponse } = await requireAdmin();
-  if (errorResponse) return errorResponse;
-
   const { searchParams } = new URL(request.url);
+  if (!verifyGoogleOAuthState(searchParams.get('state'))) {
+    return redirectToFrontend({ google: 'error', message: 'Phiên kết nối Google không hợp lệ hoặc đã hết hạn. Hãy bắt đầu kết nối lại.' });
+  }
+
   const error = searchParams.get('error');
   const code = searchParams.get('code');
   if (error) return redirectToFrontend({ google: 'error', message: error });
