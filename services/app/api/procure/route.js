@@ -79,6 +79,7 @@ export async function POST(request) {
     
     const userSelectedFolderId = formData.get('parentFolderId');
     const rootFolderId = userSelectedFolderId;
+    const monthFolderId = formData.get('monthFolderId');
     
     // Lấy đúng ID file Spreadsheet do Frontend truyền lên
     const spreadsheetId = formData.get('spreadsheetId');
@@ -103,6 +104,10 @@ export async function POST(request) {
 
     if (!rootFolderId) {
       return NextResponse.json({ success: false, error: "Vui lòng chọn thư mục gốc trên Google Drive!" }, { status: 400 });
+    }
+
+    if (!monthFolderId) {
+      return NextResponse.json({ success: false, error: 'Vui l\u00f2ng chu\u1ea9n b\u1ecb folder v\u00e0 s\u1ed5 nh\u1eadt k\u00fd th\u00e1ng tr\u01b0\u1edbc khi l\u01b0u \u0111\u01a1n.' }, { status: 400 });
     }
 
     if (!spreadsheetId) {
@@ -145,24 +150,19 @@ export async function POST(request) {
       return NextResponse.json({ success: false, error: "Ngày nhập hàng không đúng định dạng YYYY-MM-DD!" }, { status: 400 });
     }
 
-    if (!DRIVE_ID_PATTERN.test(spreadsheetId) || !DRIVE_ID_PATTERN.test(rootFolderId || '')) {
+    if (!DRIVE_ID_PATTERN.test(spreadsheetId) || !DRIVE_ID_PATTERN.test(rootFolderId || '') || !DRIVE_ID_PATTERN.test(monthFolderId)) {
       return NextResponse.json({ success: false, error: "ID thư mục hoặc Spreadsheet không hợp lệ!" }, { status: 400 });
     }
 
-    // --- PHẦN 1: XỬ LÝ GOOGLE DRIVE (Tạo thư mục Tháng & Đơn hàng) ---
+    // Create only the order folder here; the month folder is prepared separately.
     await saveShopName(tenShop);
 
-    const dateObj = new Date(ngay);
-    const month = dateObj.getMonth() + 1;
-    const year = dateObj.getFullYear();
-    const sheetTitle = `Tháng ${month}/${year}`;
+    const [, yearText, monthText] = ngay.match(/^(\d{4})-(\d{2})-/);
+    const year = Number(yearText);
+    const month = Number(monthText);
+    const sheetTitle = `Th\u00e1ng ${month}/${year}`;
 
-    // Reject duplicate order codes before creating Drive folders or uploading files.
-    const spreadsheetInfo = await sheets.spreadsheets.get({ spreadsheetId });
-    const existingSheet = spreadsheetInfo.data.sheets.find(
-      (sheet) => sheet.properties.title === sheetTitle,
-    );
-    if (existingSheet && normalizeOrderCode(maDonHang)) {
+    if (normalizeOrderCode(maDonHang)) {
       const existingRows = await sheets.spreadsheets.values.get({
         spreadsheetId,
         range: `'${sheetTitle.replaceAll("'", "''")}'!C2:C`,
@@ -177,30 +177,7 @@ export async function POST(request) {
         }, { status: 409 });
       }
     }
-    const monthFolderName = `Tháng ${month}/${year}`; // Ví dụ: Tháng 1/2026
 
-    // Kiểm tra / Tạo thư mục Tháng bên trong thư mục gốc trên Drive
-    let monthFolderId = null;
-    const searchRes = await drive.files.list({
-      q: `'${rootFolderId}' in parents and name = '${monthFolderName}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
-      fields: 'files(id, name)',
-    });
-
-    if (searchRes.data.files.length > 0) {
-      monthFolderId = searchRes.data.files[0].id;
-    } else {
-      const createMonthRes = await drive.files.create({
-        resource: {
-          name: monthFolderName,
-          mimeType: 'application/vnd.google-apps.folder',
-          parents: [rootFolderId],
-        },
-        fields: 'id',
-      });
-      monthFolderId = createMonthRes.data.id;
-    }
-
-    // Tạo thư mục con của đơn hàng [Ngày].[MãĐơn].[MãVậnĐơn]
     const orderFolderName = buildOrderFolderName(ngay, maDonHang, maVanDon, tenShop);
     const orderFolderRes = await drive.files.create({
       resource: {
@@ -223,43 +200,7 @@ export async function POST(request) {
       await uploadFileToDrive(accessToken, imageFile, subFolderId);
     }
 
-    // --- PHẦN 2: XỬ LÝ GOOGLE SHEETS (Ghi nhật ký vào Tab tương ứng với Tháng) ---
-    // Kiểm tra xem Tab (Sheet) của tháng đó đã tồn tại trong file Spreadsheet chưa
-    const sheetExists = spreadsheetInfo.data.sheets.some(
-      (s) => s.properties.title === sheetTitle
-    );
-
-    if (!sheetExists) {
-      // Nếu chưa có Tab tháng này, tự động tạo mới Tab
-      await sheets.spreadsheets.batchUpdate({
-        spreadsheetId,
-        requestBody: {
-          requests: [
-            {
-              addSheet: {
-                properties: { title: sheetTitle },
-              },
-            },
-          ],
-        },
-      });
-
-      // Thêm dòng tiêu đề (Header) cho Tab mới
-      const headers = [
-        "Ngày", "Kênh mua", "Mã đơn hàng", "Tên Shop", 
-        "SKU", "Hàng hóa", "Số lượng", "Giá gốc", 
-        "Giá thực trả", "Thanh toán", "Vận đơn", "Chứng từ"
-      ];
-      await sheets.spreadsheets.values.append({
-        spreadsheetId,
-        range: `${sheetTitle}!A1`,
-        valueInputOption: "USER_ENTERED",
-        requestBody: { values: [headers] },
-      });
-    }
-
-    // Chuẩn bị dòng dữ liệu chèn vào bảng của tháng tương ứng
-    // Các cột chữ đi qua asSheetText() để không bị Sheets hiểu nhầm thành công thức
+    // Append the order to the month tab prepared before submission.
     const rowData = [
       ngay,
       asSheetText(kenhMua),
@@ -284,7 +225,7 @@ export async function POST(request) {
 
     return NextResponse.json({
       success: true,
-      message: `Đã tạo thư mục [${monthFolderName}], ghi dữ liệu vào Tab [${sheetTitle}] trên Sheet và tải ảnh thành công!`,
+      message: `\u0110\u00e3 l\u01b0u \u0111\u01a1n v\u00e0o tab [${sheetTitle}] v\u00e0 t\u1ea3i \u1ea3nh ch\u1ee9ng t\u1eeb th\u00e0nh c\u00f4ng!`,
       linkChungTu: subFolderLink,
     });
 

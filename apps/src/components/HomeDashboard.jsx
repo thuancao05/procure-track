@@ -185,6 +185,8 @@ export default function HomeDashboard() {
   const [loadingFolders, setLoadingFolders] = useState(false);
   const [loadingSheets, setLoadingSheets] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [preparingMonth, setPreparingMonth] = useState(false);
+  const [preparedMonths, setPreparedMonths] = useState({});
   const [sheetHeaders, setSheetHeaders] = useState([]);
   const [sheetRows, setSheetRows] = useState([]);
   const [sheetLoading, setSheetLoading] = useState(false);
@@ -215,6 +217,14 @@ export default function HomeDashboard() {
   }, [sheetRows, sheetSortColumn, sheetSortDirection]);
 
   const selectedLogSheetTitle = `Tháng ${selectedLogMonth}/${selectedLogYear}`;
+  const orderDateParts = String(formData.ngay ?? '').match(/^(\d{4})-(\d{2})-\d{2}$/);
+  const orderMonthTitle = orderDateParts ? `Th\u00e1ng ${Number(orderDateParts[2])}/${orderDateParts[1]}` : '';
+  const orderMonthKey = `${selectedFolder}|${selectedSpreadsheet}|${orderMonthTitle}`;
+  const preparedOrderMonthFolderId = preparedMonths[orderMonthKey]
+    ?? folders.find((folder) => folder.name === orderMonthTitle && folder.parents?.includes(selectedFolder))?.id;
+  const logMonthKey = `${selectedFolder}|${selectedSpreadsheet}|${selectedLogSheetTitle}`;
+  const logMonthIsPrepared = Boolean(preparedMonths[logMonthKey]);
+  const logMonthIsEmpty = !sheetLoading && !sheetError && sheetRows.length === 0;
   const sheetYearOptions = useMemo(() => {
     const currentYear = getCurrentYear();
     const years = Array.from({ length: 5 }, (_, index) => currentYear - index);
@@ -553,6 +563,42 @@ export default function HomeDashboard() {
     setFormData((current) => ({ ...current, [e.target.name]: digits }));
   };
 
+  const handlePrepareMonth = async () => {
+    if (!selectedFolder || !selectedSpreadsheet) {
+      await showAlert('Vui l\u00f2ng ch\u1ecdn folder Drive v\u00e0 s\u1ed5 nh\u1eadt k\u00fd tr\u01b0\u1edbc.', { variant: 'warning' });
+      return;
+    }
+
+    const key = logMonthKey;
+    const date = `${selectedLogYear}-${String(selectedLogMonth).padStart(2, '0')}-01`;
+    setPreparingMonth(true);
+    try {
+      const { data } = await api.post('/procure/prepare-month', {
+        parentFolderId: selectedFolder,
+        spreadsheetId: selectedSpreadsheet,
+        date,
+      });
+      setPreparedMonths((current) => ({ ...current, [key]: data.monthFolderId }));
+      try {
+        const folderResponse = await api.get('/drive/folders');
+        if (folderResponse.data.success) setFolders(folderResponse.data.folders);
+      } catch (refreshError) {
+        console.error('Could not refresh Drive folders after month setup:', refreshError);
+      }
+      setSheetReloadKey((current) => current + 1);
+      await showAlert(
+        data.folderCreated || data.sheetCreated
+          ? `\u0110\u00e3 chu\u1ea9n b\u1ecb ${data.sheetTitle}: t\u1ea1o folder/tab c\u00f2n thi\u1ebfu.`
+          : `${data.sheetTitle} \u0111\u00e3 c\u00f3 folder v\u00e0 s\u1ed5 nh\u1eadt k\u00fd.`,
+        { variant: 'success', title: 'S\u1eb5n s\u00e0ng nh\u1eadp h\u00e0ng' },
+      );
+    } catch (error) {
+      await showAlert(error.response?.data?.error ?? 'Kh\u00f4ng th\u1ec3 chu\u1ea9n b\u1ecb folder v\u00e0 s\u1ed5 nh\u1eadt k\u00fd th\u00e1ng.', { variant: 'error' });
+    } finally {
+      setPreparingMonth(false);
+    }
+  };
+
   const captureCameraImage = async () => {
     const video = videoRef.current;
     if (!video?.videoWidth) return;
@@ -675,8 +721,24 @@ export default function HomeDashboard() {
 
     setSubmitting(true);
     try {
+      let monthFolderId = preparedOrderMonthFolderId;
+      if (!monthFolderId) {
+        const { data: setupData } = await api.post('/procure/prepare-month', {
+          parentFolderId: selectedFolder,
+          spreadsheetId: selectedSpreadsheet,
+          date: formData.ngay,
+        });
+        monthFolderId = setupData.monthFolderId;
+        setPreparedMonths((current) => ({ ...current, [orderMonthKey]: monthFolderId }));
+        setFolders((current) => current.some((folder) => folder.id === monthFolderId)
+          ? current
+          : [...current, { id: monthFolderId, name: orderMonthTitle, parents: [selectedFolder], mimeType: 'application/vnd.google-apps.folder' }]);
+        setSheetReloadKey((key) => key + 1);
+      }
+
       const data = new FormData();
       data.append('parentFolderId', selectedFolder);
+      data.append('monthFolderId', monthFolderId);
       data.append('spreadsheetId', selectedSpreadsheet); // Truyền ID file Sheet được chọn
       
       Object.keys(formData).forEach((key) => {
@@ -1189,6 +1251,22 @@ export default function HomeDashboard() {
 
         {selectedSpreadsheet && (
           <section className="border-t border-slate-200 px-4 py-4 sm:px-8 sm:py-6" aria-label="Nhật ký nhập hàng">
+            {logMonthIsEmpty && !logMonthIsPrepared && (
+              <div className="mb-3 flex flex-col gap-2 rounded-lg border border-blue-100 bg-blue-50 p-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-sm font-semibold text-slate-800">{`Chu\u1ea9n b\u1ecb ${selectedLogSheetTitle}`}</p>
+                  <p className="text-xs text-slate-600">{'Chu\u1ea9n b\u1ecb folder Drive v\u00e0 tab nh\u1eadt k\u00fd cho th\u00e1ng n\u00e0y.'}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handlePrepareMonth}
+                  disabled={preparingMonth || !selectedFolder || !selectedSpreadsheet}
+                  className="min-h-10 shrink-0 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-300"
+                >
+                  {preparingMonth ? '\u0110ang chu\u1ea9n b\u1ecb...' : `Chu\u1ea9n b\u1ecb ${selectedLogSheetTitle}`}
+                </button>
+              </div>
+            )}
             <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-3">
               <div>
                 <h2 className="text-base font-bold text-slate-800">Nhật ký nhập hàng</h2>
