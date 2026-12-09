@@ -26,7 +26,13 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: tests/package-lock.json
+          cache-dependency-path: |
+            apps/package-lock.json
+            tests/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: apps
+        run: npm ci
 
       - name: Install test dependencies
         working-directory: tests
