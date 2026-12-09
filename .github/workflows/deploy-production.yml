@@ -79,3 +79,76 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: apps
           command: pages deploy dist --project-name procure-track
+
+  production-e2e:
+    name: Production E2E
+    runs-on: ubuntu-latest
+    needs: deploy-frontend
+    environment: production
+    timeout-minutes: 20
+
+    env:
+      URL: ${{ vars.PRODUCTION_URL || 'https://procure-track.pages.dev/' }}
+      Admin_username: ${{ secrets.E2E_ADMIN_USERNAME }}
+      Admin_password: ${{ secrets.E2E_ADMIN_PASSWORD }}
+      ALLOW_MUTATING_E2E: 'true'
+      PLAYWRIGHT_HEADLESS: 'true'
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+
+      - name: Validate production E2E credentials
+        shell: bash
+        run: |
+          if [[ -z "$Admin_username" || -z "$Admin_password" ]]; then
+            echo "::error::Set E2E_ADMIN_USERNAME and E2E_ADMIN_PASSWORD in the production environment."
+            exit 1
+          fi
+
+      - name: Wait for production frontend
+        shell: bash
+        run: |
+          for attempt in {1..12}; do
+            if curl --fail --silent --show-error "$URL" --output /dev/null; then
+              echo "Production frontend is responding."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Production frontend did not become available after deployment."
+          exit 1
+
+      - name: Install test dependencies
+        working-directory: tests
+        run: npm ci
+
+      - name: Install Chromium
+        working-directory: tests
+        run: npx playwright install --with-deps chromium
+
+      - name: Type check automation source
+        working-directory: tests
+        run: npm run typecheck
+
+      - name: Run production browser tests
+        working-directory: tests
+        run: npm test
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-playwright-report
+          path: |
+            tests/playwright-report/
+            tests/test-results/
+          if-no-files-found: ignore
+          retention-days: 14
