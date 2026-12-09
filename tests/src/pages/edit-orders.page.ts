@@ -33,11 +33,11 @@ export class EditOrdersPage {
     );
     await row.getByRole('button', { name: 'Chỉnh sửa' }).click();
     const response = await responsePromise;
-    expect(response.ok(), `Tải thông tin đơn hàng thất bại: ${response.status()}`).toBeTruthy();
+    expect(response.ok(), `Tải chi tiết đơn hàng phải trả HTTP 2xx (nhận ${response.status()})`).toBeTruthy();
     const body = await response.json() as EditOrderResponse;
-    expect(body.success, `API không xác nhận tải đơn hàng thành công: ${body.error ?? 'success không phải true'}`).toBe(true);
-    expect(body.row?.maDonHang, 'API trả về thiếu mã đơn hàng trong dữ liệu đã tải.').toBe(orderCode);
-    expect(Array.isArray(body.images), 'API trả về danh sách ảnh chứng từ không hợp lệ.').toBe(true);
+    expect(body.success, 'Kết quả tải chi tiết đơn hàng').toBe(true);
+    expect(body.row?.maDonHang, 'Mã đơn hàng trong dữ liệu trả về').toBe(orderCode);
+    expect(Array.isArray(body.images), 'Danh sách ảnh chứng từ trả về').toBe(true);
     await expect(this.dialog.locator('input[name="maDonHang"]')).toHaveValue(orderCode);
     return response;
   }
@@ -50,9 +50,9 @@ export class EditOrdersPage {
     );
     await this.dialog.locator('form button[type="submit"]').click();
     const response = await responsePromise;
-    expect(response.ok(), `Cập nhật đơn hàng thất bại: ${response.status()}`).toBeTruthy();
+    expect(response.ok(), `Cập nhật đơn hàng phải trả HTTP 2xx (nhận ${response.status()})`).toBeTruthy();
     const body = await response.json() as { success?: boolean; error?: string };
-    expect(body.success, `API không xác nhận cập nhật đơn hàng thành công: ${body.error ?? 'success không phải true'}`).toBe(true);
+    expect(body.success, 'Kết quả cập nhật đơn hàng').toBe(true);
     await expect(this.page.getByRole('dialog')).toHaveCount(2);
     await this.dismissTopDialog();
     await expect(this.dialog).toBeHidden();
@@ -68,9 +68,9 @@ export class EditOrdersPage {
     );
     await confirmation.getByRole('button').last().click();
     const response = await responsePromise;
-    expect(response.ok(), `Xóa đơn hàng thất bại: ${response.status()}`).toBeTruthy();
+    expect(response.ok(), `Xóa đơn hàng phải trả HTTP 2xx (nhận ${response.status()})`).toBeTruthy();
     const body = await response.json() as { success?: boolean; error?: string };
-    expect(body.success, `API không xác nhận xóa đơn hàng thành công: ${body.error ?? 'success không phải true'}`).toBe(true);
+    expect(body.success, 'Kết quả xóa đơn hàng').toBe(true);
     await expect(this.page.getByRole('dialog')).toHaveCount(2);
     await this.dismissTopDialog();
     await expect(this.page.getByRole('dialog')).toHaveCount(0);

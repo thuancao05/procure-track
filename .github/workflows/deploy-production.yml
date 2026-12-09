@@ -95,6 +95,9 @@ jobs:
       PLAYWRIGHT_HEADLESS: 'true'
 
     steps:
+      - name: Wait 5 minutes after frontend deployment
+        run: sleep 300
+
       - name: Check out repository
         uses: actions/checkout@v4
 
