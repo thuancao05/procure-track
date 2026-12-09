@@ -2,9 +2,8 @@ name: Playwright
 
 on:
   pull_request:
-  push:
-    branches:
-      - main
+    paths-ignore:
+      - 'documents/**'
 
 permissions:
   contents: read
