@@ -395,3 +395,7 @@ services/lib/
 ```
 
 Tóm lại, backend đóng vai trò lớp trung gian bảo mật giữa frontend và các dịch vụ bên ngoài. Frontend không truy cập trực tiếp Supabase Secret Key hoặc Google refresh token; mọi thao tác xác thực, database, Google Drive và Google Sheets đều được xử lý trong các API route của `services`.
+
+## 13. Kiểm thử browser sau deploy
+
+Dự án automation riêng tại `tests/` dùng Playwright + TypeScript và Page Object Model. Luồng E2E tạo một đơn hàng, sửa chính đơn đó, sau đó xóa đơn và thư mục chứng từ trên Google Drive. Vì vậy, kịch bản kiểm tra tích hợp frontend, API backend, Supabase và Google Drive/Sheets trên môi trường đã deploy. CI chỉ chạy sau khi backend Worker và frontend Pages deploy thành công; cần tài khoản automation cùng thư mục và spreadsheet dành riêng cho test.

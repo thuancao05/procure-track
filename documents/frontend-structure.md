@@ -242,3 +242,7 @@ App.jsx
 - `components/` chứa các thành phần có thể tái sử dụng.
 - `services/` tách phần gọi backend khỏi giao diện.
 - `LookupManager.jsx` dùng cấu hình để quản lý nhiều loại danh mục.
+
+## 7. Kiểm thử tự động
+
+Browser tests được giữ trong dự án TypeScript độc lập `tests/`, không thêm dependency Playwright vào package frontend. Page Objects và fixtures tái sử dụng nằm dưới `tests/src/`; các spec được chia theo nhóm chức năng. CI chạy smoke test khi có thay đổi liên quan và chạy luồng vòng đời đơn hàng sau khi deploy production hoàn tất. Local mặc định chạy headless; có thể bật cửa sổ bằng `PLAYWRIGHT_HEADLESS=false`.

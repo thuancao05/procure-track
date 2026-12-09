@@ -637,14 +637,16 @@ body.notes-on .notes-panel{display:block}
         <p><b>GitHub Actions</b> chạy khi cập nhật <code>main</code>: triển khai Worker trước, sau đó build và deploy Pages nếu backend thành công.</p>
       </div>
     </div>
-    <p class="end">Nguyên tắc thiết kế: tách trách nhiệm, giữ secrets đúng chỗ và tự động hóa các bước lặp lại.</p>
+    <p class="lead">Sau deploy thành công, GitHub Actions chạy Production E2E: chờ frontend sẵn sàng, cài Chromium, kiểm tra TypeScript, chạy Playwright và lưu HTML report làm artifact. Thay đổi chỉ trong <code>documents/**</code> không kích hoạt deploy.</p>
+    <p class="end">E2E dùng tài khoản automation và dữ liệu Google Drive/Sheets riêng; credentials được lưu trong GitHub Environment <code>production</code>.</p>
   </div>
 <details class="notes"><summary>Ghi chú người nói</summary><div class="nb">
-<p class="say">“Slide này nói về cách thiết kế để vận hành, không phải để khoe số liệu. Tôi tách frontend, API và pipeline để từng phần có trách nhiệm rõ ràng.”</p>
+<p class="say">“Sau khi Worker và Pages deploy thành công, job E2E xác nhận luồng đơn hàng trên production. Test dùng tài khoản và nơi lưu dữ liệu riêng; thông tin đăng nhập được giữ trong GitHub Environment.”</p>
 <h4>Câu hỏi có thể gặp</h4>
 <dl class="qa">
 <dt>Vì sao backend phải deploy trước frontend?</dt><dd>Frontend mới có thể phụ thuộc vào API mới. Dùng <code>needs: deploy-backend</code> giúp ngăn frontend được phát hành khi backend deploy thất bại.</dd>
 <dt>Secrets để ở đâu?</dt><dd>Secrets dùng ở runtime của Worker hoặc GitHub Environment <code>production</code>; không commit vào repository và không đặt vào biến <code>VITE_</code>.</dd>
+<dt>Production E2E kiểm tra gì?</dt><dd>Playwright tạo một đơn hàng có chứng từ, sửa cùng đơn đó rồi xóa đơn và thư mục Drive. Test chỉ chạy sau khi cả backend và frontend deploy thành công; báo cáo được lưu dưới dạng artifact.</dd>
 </dl></div></details>
 </div></section>
 <div class="anchor" id="s12"></div>
@@ -654,16 +656,15 @@ body.notes-on .notes-panel{display:block}
     <p class="lead">Đây là các quyết định và giới hạn kỹ thuật cần tiếp tục cải thiện; không phải phần tổng kết kết quả vận hành hay KPI sản phẩm.</p>
     <div class="two">
       <div class="list lim"><h3>Giới hạn</h3><ul>
-        <li>Chưa có test tự động</li>
+        <li>Hiện có browser smoke test và E2E vòng đời đơn hàng; API/unit và toàn bộ chức năng chưa được bao phủ</li>
         <li>Ảnh tải lên cùng request tạo đơn: nhiều ảnh lớn thì chờ lâu</li>
         <li>Danh sách thư mục phụ thuộc quyền của tài khoản Google</li>
         <li>Email đặt lại mật khẩu bị Supabase giới hạn tần suất</li>
         <li>Camera và QR cần HTTPS hoặc localhost</li>
       </ul></div>
       <div class="list nxt"><h3>Hướng tiếp theo</h3><ul>
-        <li>Thêm test cho các luồng chính</li>
+        <li>Mở rộng coverage cho API, form và các tình huống lỗi Google</li>
         <li>Chặn tạo trùng khi cùng mã đơn được lưu hai lần</li>
-        <li>Bổ sung test tự động cho API, form và các tình huống lỗi Google</li>
         <li>Xem xét cơ chế chống tạo trùng theo mã đơn hàng và vận đơn</li>
         <li>Tách nhỏ thêm các phần giao diện nghiệp vụ để dễ bảo trì</li>
         <li>Cân nhắc bảng <code>orders</code> trong Postgres khi cần báo cáo và thống kê phức tạp</li>

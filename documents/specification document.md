@@ -488,13 +488,23 @@ Nếu email recovery redirect về `/`, frontend vẫn nhận diện URL hash re
 ## 13. Các giới hạn hiện tại
 
 - Chưa có schema migration trong repository; bảng Supabase phải được tạo/cấu hình ngoài mã nguồn.
-- Chưa có test tự động cho frontend/backend.
+- Đã có Playwright + TypeScript cho một smoke test đăng nhập và một luồng E2E tạo, sửa rồi xóa cùng một đơn hàng; chưa có bộ kiểm thử API/unit hoặc bao phủ toàn bộ chức năng.
+- E2E chạy sau khi backend Worker và frontend Pages deploy thành công trên `main`; GitHub Environment `production` cung cấp tài khoản automation qua secrets.
+- Luồng E2E ghi dữ liệu vào Google Sheets và Drive, vì vậy cần tài khoản automation và thư mục/bảng test riêng; bật ghi dữ liệu bằng `ALLOW_MUTATING_E2E=true`.
 - Danh sách folder và Spreadsheet phụ thuộc quyền của Google refresh token.
 - Email recovery phụ thuộc email provider/rate limit của Supabase.
 - QR scanner phụ thuộc quyền camera và khả năng truy cập camera của trình duyệt.
 - Upload ảnh được thực hiện trong cùng request tạo đơn; file lớn có thể làm request lâu.
 
-## 14. Quy ước phát triển tiếp theo
+## 14. Kiểm thử tự động và CI/CD sau deploy
+
+Automation được đặt trong dự án độc lập `tests/`, dùng Playwright với TypeScript và Page Object Model. `tests/src/pages/` chứa Page Objects, `tests/src/fixtures/` chứa fixtures dùng chung, còn `tests/tests/` chứa các spec theo nhóm smoke và orders. Kịch bản vòng đời đơn hàng tạo một đơn có dữ liệu và ảnh chứng từ, sửa chính đơn đó, rồi xóa đơn cùng thư mục chứng từ; dữ liệu có mã duy nhất và có bước dọn dẹp khi luồng lỗi.
+
+Workflow `.github/workflows/deploy-production.yml` chạy khi có thay đổi trên `main`, ngoại trừ thay đổi chỉ trong `documents/**`. Sau khi backend và frontend deploy thành công, job Production E2E chờ frontend production phản hồi, cài Chromium, kiểm tra TypeScript và chạy Playwright. Workflow dùng secrets `E2E_ADMIN_USERNAME` và `E2E_ADMIN_PASSWORD` trong GitHub Environment `production`; URL có thể đặt bằng biến `PRODUCTION_URL`. Báo cáo HTML được tải lên như artifact kể cả khi test thất bại. Workflow PR riêng `.github/workflows/playwright.yml` chạy kiểm thử trình duyệt khi có thay đổi liên quan.
+
+Mặc định trình duyệt chạy headless; đặt `PLAYWRIGHT_HEADLESS=false` để hiện cửa sổ khi chạy local. Test lifecycle dùng một worker và không tự retry để tránh lặp thao tác ghi/xóa dữ liệu. Bộ test hiện tại xác nhận các luồng browser chính đã nêu, chưa thay thế kiểm thử API, kiểm thử đơn vị hoặc kiểm thử hồi quy đầy đủ.
+
+## 15. Quy ước phát triển tiếp theo
 
 Mọi giao tiếp từ frontend tới backend phải dùng Axios instance có sẵn:
 

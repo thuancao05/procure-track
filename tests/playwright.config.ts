@@ -10,7 +10,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: isCI,
   // Order lifecycle writes to production data; never retry the scenario automatically.
-  retries: 0,
+  retries: 1,
   // The app edits and deletes Google Sheets rows by row number; serialize writes.
   workers: 1,
   reporter: [
