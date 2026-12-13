@@ -98,6 +98,7 @@ export default function HomeDashboard() {
   const [shops, setShops] = useState([]);
   const [channels, setChannels] = useState([]);
   const [paymentMethods, setPaymentMethods] = useState([]);
+  const [lookupDefaults, setLookupDefaults] = useState({ kenhMua: '', phuongThucThanhToan: '' });
   const [loadingLookups, setLoadingLookups] = useState(true);
   const [lookupError, setLookupError] = useState('');
 
@@ -184,7 +185,8 @@ export default function HomeDashboard() {
   
   const [loadingFolders, setLoadingFolders] = useState(false);
   const [loadingSheets, setLoadingSheets] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  const [saveJobs, setSaveJobs] = useState([]);
+  const processingSaveJobRef = useRef(false);
   const [preparingMonth, setPreparingMonth] = useState(false);
   const [preparedMonths, setPreparedMonths] = useState({});
   const [sheetHeaders, setSheetHeaders] = useState([]);
@@ -219,9 +221,6 @@ export default function HomeDashboard() {
   const selectedLogSheetTitle = `Tháng ${selectedLogMonth}/${selectedLogYear}`;
   const orderDateParts = String(formData.ngay ?? '').match(/^(\d{4})-(\d{2})-\d{2}$/);
   const orderMonthTitle = orderDateParts ? `Th\u00e1ng ${Number(orderDateParts[2])}/${orderDateParts[1]}` : '';
-  const orderMonthKey = `${selectedFolder}|${selectedSpreadsheet}|${orderMonthTitle}`;
-  const preparedOrderMonthFolderId = preparedMonths[orderMonthKey]
-    ?? folders.find((folder) => folder.name === orderMonthTitle && folder.parents?.includes(selectedFolder))?.id;
   const logMonthKey = `${selectedFolder}|${selectedSpreadsheet}|${selectedLogSheetTitle}`;
   const logMonthIsPrepared = Boolean(preparedMonths[logMonthKey]);
   const logMonthIsEmpty = !sheetLoading && !sheetError && sheetRows.length === 0;
@@ -231,6 +230,59 @@ export default function HomeDashboard() {
     if (!years.includes(selectedLogYear)) years.push(selectedLogYear);
     return years.sort((a, b) => b - a);
   }, [selectedLogYear]);
+
+  useEffect(() => {
+    if (processingSaveJobRef.current) return;
+    const job = saveJobs.find((item) => item.status === 'queued');
+    if (!job) return;
+
+    processingSaveJobRef.current = true;
+    setSaveJobs((current) => current.map((item) => item.id === job.id ? { ...item, status: 'processing' } : item));
+
+    const processJob = async () => {
+      try {
+        const { data: setupData } = await api.post('/procure/prepare-month', {
+          parentFolderId: job.folderId,
+          spreadsheetId: job.spreadsheetId,
+          date: job.formData.ngay,
+        });
+        const monthFolderId = setupData.monthFolderId;
+        const monthKey = `${job.folderId}|${job.spreadsheetId}|${job.orderMonthTitle}`;
+        setPreparedMonths((current) => ({ ...current, [monthKey]: monthFolderId }));
+        setFolders((current) => current.some((folder) => folder.id === monthFolderId)
+          ? current
+          : [...current, { id: monthFolderId, name: job.orderMonthTitle, parents: [job.folderId], mimeType: 'application/vnd.google-apps.folder' }]);
+
+        const data = new FormData();
+        data.append('parentFolderId', job.folderId);
+        data.append('monthFolderId', monthFolderId);
+        data.append('spreadsheetId', job.spreadsheetId);
+        Object.entries(job.formData).forEach(([key, value]) => data.append(key, value));
+        job.images.forEach((image) => data.append('images', image));
+
+        const response = await api.post('/procure', data);
+        if (!response.data.success) throw new Error(response.data.error || 'Không thể lưu đơn hàng.');
+
+        setSheetReloadKey((key) => key + 1);
+        setSaveJobs((current) => current.map((item) => item.id === job.id
+          ? { ...item, status: 'success', message: response.data.message || 'Đã lưu đơn hàng thành công.' }
+          : item));
+        window.setTimeout(() => {
+          setSaveJobs((current) => current.filter((item) => item.id !== job.id));
+        }, 5000);
+      } catch (error) {
+        const errorMessage = apiError(error, 'Không thể tạo đơn hàng.');
+        console.error('Không thể xử lý job lưu đơn hàng:', error);
+        setSaveJobs((current) => current.map((item) => item.id === job.id
+          ? { ...item, status: 'error', error: errorMessage }
+          : item));
+      } finally {
+        processingSaveJobRef.current = false;
+      }
+    };
+
+    processJob();
+  }, [saveJobs]);
 
   useEffect(() => {
     if (!cameraOpen) return undefined;
@@ -399,10 +451,15 @@ export default function HomeDashboard() {
         setShops(data.shops ?? []);
         setChannels(nextChannels);
         setPaymentMethods(nextPaymentMethods);
+        const defaultFormValues = {
+          kenhMua: nextChannels.find((item) => item.isDefault)?.name || '',
+          phuongThucThanhToan: nextPaymentMethods.find((item) => item.isDefault)?.name || '',
+        };
+        setLookupDefaults(defaultFormValues);
         setFormData((current) => ({
           ...current,
-          kenhMua: current.kenhMua || nextChannels.find((item) => item.isDefault)?.name || '',
-          phuongThucThanhToan: current.phuongThucThanhToan || nextPaymentMethods.find((item) => item.isDefault)?.name || '',
+          kenhMua: current.kenhMua || defaultFormValues.kenhMua,
+          phuongThucThanhToan: current.phuongThucThanhToan || defaultFormValues.phuongThucThanhToan,
         }));
         setLookupError('');
       } catch (error) {
@@ -719,66 +776,73 @@ export default function HomeDashboard() {
       return;
     }
 
-    setSubmitting(true);
-    try {
-      let monthFolderId = preparedOrderMonthFolderId;
-      if (!monthFolderId) {
-        const { data: setupData } = await api.post('/procure/prepare-month', {
-          parentFolderId: selectedFolder,
-          spreadsheetId: selectedSpreadsheet,
-          date: formData.ngay,
-        });
-        monthFolderId = setupData.monthFolderId;
-        setPreparedMonths((current) => ({ ...current, [orderMonthKey]: monthFolderId }));
-        setFolders((current) => current.some((folder) => folder.id === monthFolderId)
-          ? current
-          : [...current, { id: monthFolderId, name: orderMonthTitle, parents: [selectedFolder], mimeType: 'application/vnd.google-apps.folder' }]);
-        setSheetReloadKey((key) => key + 1);
-      }
+    const job = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      status: 'queued',
+      folderId: selectedFolder,
+      spreadsheetId: selectedSpreadsheet,
+      orderMonthTitle,
+      formData: { ...formData },
+      images: [...images],
+    };
+    setSaveJobs((current) => [...current, job]);
 
-      const data = new FormData();
-      data.append('parentFolderId', selectedFolder);
-      data.append('monthFolderId', monthFolderId);
-      data.append('spreadsheetId', selectedSpreadsheet); // Truyền ID file Sheet được chọn
-      
-      Object.keys(formData).forEach((key) => {
-        data.append(key, formData[key]);
-      });
-
-      for (let i = 0; i < images.length; i++) {
-        data.append('images', images[i]);
-      }
-
-      // Không tự đặt Content-Type: browser/Axios cần tự thêm boundary cho multipart body.
-      const response = await api.post('/procure', data);
-
-      if (response.data.success) {
-        await showAlert(`${response.data.message}\nLink Drive: ${response.data.linkChungTu}`, { variant: 'success', title: 'Thêm đơn hàng thành công' });
-
-        const [orderYear, orderMonth] = String(formData.ngay).split('-').map(Number);
-        if (orderYear && orderMonth) {
-          setSelectedLogYear(orderYear);
-          setSelectedLogMonth(orderMonth);
-        }
-        setSheetReloadKey((key) => key + 1);
-        
-        // Reset form sau khi lưu thành công
-        setFormData(INITIAL_FORM);
-        setImages([]);
-      } else {
-        await showAlert(`Lỗi: ${response.data.error}`, { variant: 'error' });
-      }
-    } catch (error) {
-      console.error("Lỗi khi gửi dữ liệu:", error);
-      await showAlert(apiError(error, 'Không thể tạo đơn hàng.'), { variant: 'error' });
-    } finally {
-      setSubmitting(false);
-    }
+    // Đưa job vào hàng đợi rồi reset ngay để người dùng nhập đơn tiếp theo.
+    setFormData({ ...INITIAL_FORM, ...lookupDefaults });
+    setImages([]);
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   return (
     <div className="max-w-3xl mx-auto">
-      <div className="bg-white sm:rounded-2xl sm:shadow-sm sm:border border-slate-200">
+      {saveJobs.length > 0 && (
+        <div className="fixed right-4 top-4 z-40 flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2" aria-live="polite" aria-label="Trạng thái lưu đơn hàng">
+          {[...saveJobs].reverse().map((job) => (
+            <div
+              key={job.id}
+              className={`rounded-lg border p-3 shadow-lg ${
+                job.status === 'success'
+                  ? 'border-green-200 bg-green-50/95 text-green-800'
+                  : job.status === 'error'
+                    ? 'border-red-200 bg-red-50/95 text-red-800'
+                    : 'border-blue-200 bg-white text-slate-700'
+              }`}
+            >
+              <div className="flex items-start gap-2">
+                <span className="mt-0.5 shrink-0" aria-hidden="true">
+                  {job.status === 'success' ? '✅' : job.status === 'error' ? '❌' : job.status === 'processing' ? '⏳' : '🕒'}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold">
+                    {job.status === 'success'
+                      ? 'Đã lưu đơn hàng thành công'
+                      : job.status === 'error'
+                        ? 'Lưu đơn hàng thất bại'
+                        : job.status === 'processing'
+                          ? 'Đang lưu đơn hàng...'
+                          : `Đang chờ lưu${saveJobs.filter((item) => item.status === 'queued').length > 1 ? ' trong hàng đợi' : ''}...`}
+                  </p>
+                  {job.status === 'error' ? (
+                    <p className="mt-1 break-words text-xs">{job.error}</p>
+                  ) : (
+                    <p className="mt-1 truncate text-xs opacity-80">Ngày {job.formData.ngay} · {job.formData.maDonHang || 'Chưa có mã đơn'}</p>
+                  )}
+                  {job.status === 'error' && (
+                    <button
+                      type="button"
+                      onClick={() => setSaveJobs((current) => current.map((item) => item.id === job.id ? { ...item, status: 'queued', error: '' } : item))}
+                      className="mt-2 rounded-md border border-red-300 bg-white px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-100"
+                    >
+                      Thử lại
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="bg-white sm:rounded-lg sm:shadow-sm sm:border border-slate-200">
         <div className="px-4 sm:px-8 pt-4 sm:pt-6">
           <h1 className="text-lg sm:text-xl font-bold text-slate-800">Quản Lý Nhập Hàng Hóa</h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Chứng minh nguồn gốc hàng hóa pháp lý</p>
@@ -793,16 +857,28 @@ export default function HomeDashboard() {
           <div className="bg-slate-50 p-3 sm:p-4 rounded-xl border border-slate-200 space-y-4 sm:space-y-3">
             <div>
               <div className="mb-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <label className="block text-sm font-semibold text-slate-700">
-                  📂 1. Chọn thư mục gốc trên Google Drive:
-                </label>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+                  <label className="block text-sm font-semibold text-slate-700">
+                    📂 1. Chọn thư mục gốc trên Google Drive:
+                  </label>
+                  <a
+                    href={selectedFolder ? `https://drive.google.com/drive/folders/${selectedFolder}` : undefined}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-disabled={!selectedFolder}
+                    tabIndex={selectedFolder ? 0 : -1}
+                    className={`text-sm font-medium ${selectedFolder ? 'text-blue-600 hover:text-blue-800 hover:underline' : 'pointer-events-none text-slate-400'}`}
+                  >
+                    Mở folder
+                  </a>
+                </div>
                 <label className="inline-flex min-h-11 w-fit items-center gap-2 text-sm text-slate-700 sm:min-h-0">
                   <input
                     type="checkbox"
                     checked={Boolean(selectedFolder && preferredFolderId === selectedFolder)}
                     onChange={(e) => saveDriveDefault('defaultFolderId', e.target.checked ? selectedFolder : null, 'Đã lưu thư mục mặc định cho tài khoản của bạn.')}
                     disabled={!selectedFolder || savingDefault !== ''}
-                    className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 disabled:cursor-not-allowed"
+                    className="h-4 w-4 rounded border-slate-300 text-blue-600 focus-visible:ring-2 focus-visible:ring-[var(--color-focus)] disabled:cursor-not-allowed"
                   />
                   <span>{savingDefault === 'defaultFolderId' ? 'Đang lưu...' : 'Dùng làm mặc định'}</span>
                 </label>
@@ -880,16 +956,28 @@ export default function HomeDashboard() {
             {/* 2. Chọn file Google Spreadsheet nằm trong thư mục đó */}
             <div>
               <div className="mb-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <label className="block text-sm font-semibold text-slate-700">
-                  📊 2. Chọn File Google Spreadsheet (Sổ nhật ký):
-                </label>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+                  <label className="block text-sm font-semibold text-slate-700">
+                    📊 2. Chọn File Google Spreadsheet (Sổ nhật ký):
+                  </label>
+                  <a
+                    href={selectedSpreadsheet ? `https://docs.google.com/spreadsheets/d/${selectedSpreadsheet}/edit` : undefined}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-disabled={!selectedSpreadsheet}
+                    tabIndex={selectedSpreadsheet ? 0 : -1}
+                    className={`text-sm font-medium ${selectedSpreadsheet ? 'text-blue-600 hover:text-blue-800 hover:underline' : 'pointer-events-none text-slate-400'}`}
+                  >
+                    Mở Sheet
+                  </a>
+                </div>
                 <label className="inline-flex min-h-11 w-fit items-center gap-2 text-sm text-slate-700 sm:min-h-0">
                   <input
                     type="checkbox"
                     checked={Boolean(selectedSpreadsheet && preferredSpreadsheetId === selectedSpreadsheet)}
                     onChange={(e) => saveDriveDefault('defaultSpreadsheetId', e.target.checked ? selectedSpreadsheet : null, 'Đã lưu Spreadsheet mặc định cho tài khoản của bạn.')}
                     disabled={!selectedSpreadsheet || savingDefault !== ''}
-                    className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 disabled:cursor-not-allowed"
+                    className="h-4 w-4 rounded border-slate-300 text-blue-600 focus-visible:ring-2 focus-visible:ring-[var(--color-focus)] disabled:cursor-not-allowed"
                   />
                   <span>{savingDefault === 'defaultSpreadsheetId' ? 'Đang lưu...' : 'Dùng làm mặc định'}</span>
                 </label>
@@ -1161,7 +1249,7 @@ export default function HomeDashboard() {
                       <button
                         type="button"
                         onClick={() => setImages((current) => current.filter((_, imageIndex) => imageIndex !== index))}
-                        className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-red-600 text-sm font-bold text-white shadow hover:bg-red-700"
+                        className="absolute right-0 top-0 flex h-10 w-10 items-center justify-center rounded-full bg-red-600 text-sm font-bold text-white shadow hover:bg-red-700"
                         aria-label={`Xóa ảnh ${index + 1}`}
                         title="Xóa ảnh này"
                       >
@@ -1182,7 +1270,7 @@ export default function HomeDashboard() {
           {/* Nút lưu: dính đáy màn hình trên mobile */}
           {qrOpen && (
             <div className="fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Quét mã">
-              <div className="w-full max-w-lg bg-white rounded-2xl p-4 shadow-xl">
+              <div className="w-full max-w-lg bg-white rounded-xl p-4 shadow-lg">
                 <div className="flex items-center justify-between mb-3">
                   <h2 className="font-semibold text-slate-800">{qrMode === 'barcode' ? 'Quét mã vạch' : 'Quét mã QR'} {qrTarget === 'maDonHang' ? 'đơn hàng' : 'vận đơn'}</h2>
                   <button type="button" onClick={() => setQrTarget(null)} className="text-slate-500 hover:text-slate-800 text-xl" aria-label="Đóng quét mã">×</button>
@@ -1216,7 +1304,7 @@ export default function HomeDashboard() {
 
           {cameraOpen && (
             <div className="fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Chụp ảnh bằng camera">
-              <div className="w-full max-w-lg bg-white rounded-2xl p-4 shadow-xl">
+              <div className="w-full max-w-lg bg-white rounded-xl p-4 shadow-lg">
                 <div className="flex items-center justify-between mb-3">
                   <h2 className="font-semibold text-slate-800">Chụp ảnh chứng từ</h2>
                   <button type="button" onClick={() => setCameraOpen(false)} className="text-slate-500 hover:text-slate-800 text-xl" aria-label="Đóng camera">×</button>
@@ -1238,13 +1326,13 @@ export default function HomeDashboard() {
             </div>
           )}
 
-          <div className="sticky bottom-0 z-10 -mx-4 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-white/95 backdrop-blur border-t border-slate-200 sm:static sm:mx-0 sm:p-0 sm:bg-transparent sm:border-0 sm:backdrop-blur-none">
+          <div className="sticky bottom-0 z-10 -mx-4 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-white border-t border-slate-200 sm:static sm:mx-0 sm:p-0 sm:bg-transparent sm:border-0">
             <button
               type="submit"
-              disabled={submitting || compressingImages}
+              disabled={compressingImages}
               className="w-full bg-blue-500 hover:bg-blue-600 active:bg-blue-700 text-white font-medium text-base py-3.5 sm:py-3 px-4 rounded-xl shadow-sm transition duration-150 disabled:bg-blue-200"
             >
-              {submitting ? "⏳ Đang xử lý tạo thư mục, ghi Sheet & tải ảnh..." : "💾 Lưu Đơn Hàng & Ghi Nhật Ký"}
+              {compressingImages ? '⏳ Đang tối ưu ảnh...' : '💾 Lưu Đơn Hàng & Ghi Nhật Ký'}
             </button>
           </div>
         </form>
@@ -1318,11 +1406,12 @@ export default function HomeDashboard() {
               <p className="text-sm text-slate-500 py-4">Tab tháng này chưa có dữ liệu.</p>
             ) : (
               <div className="w-full max-w-full max-h-[30rem] overflow-x-auto overflow-y-auto border border-slate-200 rounded-lg">
-                <table className="min-w-max w-full text-xs text-left">
+                <table className="min-w-max w-full text-xs text-left tabular-nums">
+                  <caption className="sr-only">Nhật ký nhập hàng</caption>
                   <thead className="sticky top-0 bg-slate-100 text-slate-600">
                     <tr>
                       {sheetHeaders.map((header, index) => (
-                        <th key={`${header}-${index}`} className="px-3 py-2 font-semibold whitespace-nowrap">
+                        <th scope="col" key={`${header}-${index}`} className="px-3 py-2 font-semibold whitespace-nowrap">
                           <button
                             type="button"
                             onClick={() => {

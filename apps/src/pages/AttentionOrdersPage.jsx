@@ -174,7 +174,7 @@ export default function AttentionOrdersPage() {
   }, [folderIds, folders, selectedFolder]);
 
   return (
-    <div className="bg-white sm:rounded-2xl sm:shadow-sm sm:border border-slate-200">
+    <div className="bg-white sm:rounded-lg sm:shadow-sm sm:border border-slate-200">
       <div className="px-4 sm:px-6 pt-4 sm:pt-5 pb-3">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -213,8 +213,9 @@ export default function AttentionOrdersPage() {
       {error && <div className="px-4 sm:px-6 pb-3"><p className={errorBoxClass}>{error}</p></div>}
       {!error && !loading && selectedFolder && selectedSpreadsheet && total === 0 && <p className="mx-4 sm:mx-6 mb-4 rounded-lg border border-green-200 bg-green-50 px-3 py-3 text-sm text-green-700">Không có đơn hàng nào thiếu folder chứng từ hoặc thiếu nhật ký.</p>}
 
-      <div className="overflow-x-auto border-t border-slate-100"><table className="min-w-[760px] w-full text-left text-sm">
-        <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 sm:px-6 py-3">Ngày</th><th className="px-4 py-3">Mã đơn hàng</th><th className="px-4 py-3">Mã vận đơn</th><th className="px-4 py-3">Shop</th><th className="px-4 py-3">Cảnh báo</th><th className="px-4 py-3">Thao tác</th><th className="px-4 sm:px-6 py-3">Nguồn</th></tr></thead>
+      <div className="overflow-x-auto border-t border-slate-100"><table className="min-w-[760px] w-full text-left text-sm tabular-nums">
+        <caption className="sr-only">Danh sách đơn hàng cần lưu ý</caption>
+        <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th scope="col" className="px-4 sm:px-6 py-3">Ngày</th><th scope="col" className="px-4 py-3">Mã đơn hàng</th><th scope="col" className="px-4 py-3">Mã vận đơn</th><th scope="col" className="px-4 py-3">Shop</th><th scope="col" className="px-4 py-3">Cảnh báo</th><th scope="col" className="px-4 py-3">Thao tác</th><th scope="col" className="px-4 sm:px-6 py-3">Nguồn</th></tr></thead>
         <tbody className="divide-y divide-slate-100">
           {loading && <tr><td colSpan="7" className="px-4 sm:px-6 py-8 text-center text-slate-500">Đang đối chiếu dữ liệu...</td></tr>}
           {!loading && !error && items.map((item, index) => { const key = `${item.type}-${item.sheetTitle ?? item.folderId}-${item.rowNumber ?? ''}`; return <tr key={`${key}-${index}`} className="align-top"><td className="px-4 sm:px-6 py-3 whitespace-nowrap text-slate-700">{formatDate(item.date)}</td><td className="px-4 py-3 font-medium text-slate-800">{item.orderCode || '—'}</td><td className="px-4 py-3 text-slate-700">{item.shippingCode || '—'}</td><td className="px-4 py-3 text-slate-700">{item.shop || '—'}</td><td className="px-4 py-3"><span className={`inline-flex rounded-md px-2 py-1 text-xs font-semibold ${item.type === 'missing-folder' ? 'bg-amber-50 text-amber-700' : 'bg-red-50 text-red-700'}`}>{item.message}</span></td><td className="px-4 py-3"><button type="button" onClick={() => deleteItem(item)} disabled={deleting !== ''} className="rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50">{deleting === key ? 'Đang xóa...' : item.type === 'missing-folder' ? 'Xóa nhật ký' : 'Xóa folder'}</button></td><td className="px-4 sm:px-6 py-3 text-slate-600">{item.type === 'missing-folder' ? <a href={`${journalUrl}#gid=0`} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">{item.sheetTitle} · dòng {item.rowNumber}</a> : item.folderLink ? <a href={item.folderLink} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">Mở folder</a> : item.folderName}</td></tr>; })}

@@ -248,14 +248,17 @@ export default function EditOrdersPage() {
   };
 
   return (
-    <div className="bg-white sm:rounded-2xl sm:shadow-sm sm:border border-slate-200 p-4 sm:p-8">
+    <div className="bg-white sm:rounded-lg sm:shadow-sm sm:border border-slate-200 p-4 sm:p-8">
       <h1 className="text-xl font-bold text-slate-800">Chỉnh sửa đơn hàng</h1>
       <p className="mt-1 text-sm text-slate-500">Chọn nguồn dữ liệu để xem và chỉnh sửa đơn hàng đã ghi nhận.</p>
 
       <div className="mt-6 space-y-5 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:p-4">
         <div>
           <div className="mb-2 flex items-center justify-between gap-2">
-            <label className="text-sm font-semibold text-slate-700">📂 1. Chọn thư mục gốc trên Google Drive:</label>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+              <label className="text-sm font-semibold text-slate-700">📂 1. Chọn thư mục gốc trên Google Drive:</label>
+              <a href={selectedFolder ? `https://drive.google.com/drive/folders/${selectedFolder}` : undefined} target="_blank" rel="noopener noreferrer" aria-disabled={!selectedFolder} tabIndex={selectedFolder ? 0 : -1} className={`text-sm font-medium ${selectedFolder ? 'text-blue-600 hover:text-blue-800 hover:underline' : 'pointer-events-none text-slate-400'}`}>Mở folder</a>
+            </div>
             <label className="inline-flex items-center gap-2 text-sm text-slate-700">
               <input type="checkbox" checked={Boolean(selectedFolder && preferredFolderId === selectedFolder)} onChange={(e) => saveDefault('defaultFolderId', e.target.checked ? selectedFolder : '')} disabled={!selectedFolder || savingDefault !== ''} />
               Dùng làm mặc định
@@ -287,7 +290,10 @@ export default function EditOrdersPage() {
 
         <div>
           <div className="mb-2 flex items-center justify-between gap-2">
-            <label className="text-sm font-semibold text-slate-700">📊 2. Chọn File Google Spreadsheet (Sổ nhật ký):</label>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+              <label className="text-sm font-semibold text-slate-700">📊 2. Chọn File Google Spreadsheet (Sổ nhật ký):</label>
+              <a href={selectedSpreadsheet ? `https://docs.google.com/spreadsheets/d/${selectedSpreadsheet}/edit` : undefined} target="_blank" rel="noopener noreferrer" aria-disabled={!selectedSpreadsheet} tabIndex={selectedSpreadsheet ? 0 : -1} className={`text-sm font-medium ${selectedSpreadsheet ? 'text-blue-600 hover:text-blue-800 hover:underline' : 'pointer-events-none text-slate-400'}`}>Mở Sheet</a>
+            </div>
             <label className="inline-flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={Boolean(selectedSpreadsheet && preferredSpreadsheetId === selectedSpreadsheet)} onChange={(e) => saveDefault('defaultSpreadsheetId', e.target.checked ? selectedSpreadsheet : '')} disabled={!selectedSpreadsheet || savingDefault !== ''} />Dùng làm mặc định</label>
           </div>
           <select value={selectedSpreadsheet} onChange={(e) => setSelectedSpreadsheet(e.target.value)} className={selectClass} disabled={!selectedFolder}>
@@ -310,18 +316,19 @@ export default function EditOrdersPage() {
 
           {sheetError ? <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">{sheetError}</p> : sheetMessage ? <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">{sheetMessage}</p> : sheetLoading ? <p className="py-4 text-sm text-slate-500">Đang tải dữ liệu...</p> : sheetHeaders.length === 0 ? <p className="py-4 text-sm text-slate-500">Tab tháng này chưa có dữ liệu.</p> : (
             <div className="max-h-[30rem] max-w-full overflow-auto rounded-lg border border-slate-200">
-              <table className="min-w-max w-full text-left text-xs">
+              <table className="min-w-max w-full text-left text-xs tabular-nums">
+                <caption className="sr-only">Danh sách nhật ký nhập hàng</caption>
                 <thead className="sticky top-0 bg-slate-100 text-slate-600">
                   <tr>
                     {displayColumns.map(({ header, index }) => (
-                      <th key={`${header}-${index}`} className="whitespace-nowrap px-3 py-2">
+                      <th scope="col" key={`${header}-${index}`} className="whitespace-nowrap px-3 py-2">
                         <button type="button" onClick={() => {
                           if (sortColumn === index) setSortDirection((direction) => direction === 'asc' ? 'desc' : 'asc');
                           else { setSortColumn(index); setSortDirection('asc'); }
                         }}>{header} {sortColumn === index ? (sortDirection === 'asc' ? '↑' : '↓') : ''}</button>
                       </th>
                     ))}
-                    <th className="sticky right-0 bg-slate-100 px-3 py-2">Thao tác</th>
+                    <th scope="col" className="sticky right-0 bg-slate-100 px-3 py-2">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>

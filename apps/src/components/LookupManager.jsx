@@ -148,7 +148,7 @@ export default function LookupManager({ config }) {
   const activeCount = items.filter((it) => it.isActive).length;
 
   return (
-    <div className="bg-white sm:rounded-2xl sm:shadow-sm sm:border border-slate-200">
+    <div className="bg-white sm:rounded-lg sm:shadow-sm sm:border border-slate-200">
       {/* Tiêu đề + nút thêm */}
       <div className="px-4 sm:px-6 pt-4 sm:pt-5 pb-3 flex items-start justify-between gap-3">
         <div>

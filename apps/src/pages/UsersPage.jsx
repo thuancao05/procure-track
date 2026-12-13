@@ -144,7 +144,7 @@ export default function UsersPage({ currentUser }) {
   const adminCount = users.filter((u) => u.role === 'admin').length;
 
   return (
-    <div className="bg-white sm:rounded-2xl sm:shadow-sm sm:border border-slate-200">
+    <div className="bg-white sm:rounded-lg sm:shadow-sm sm:border border-slate-200">
       <div className="px-4 sm:px-6 pt-4 sm:pt-5 pb-3 flex items-start justify-between gap-3">
         <div>
           <h1 className="text-lg sm:text-xl font-bold text-slate-800">👤 Người dùng</h1>

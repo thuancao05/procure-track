@@ -75,7 +75,7 @@ export default function GoogleSettingsPage() {
   };
 
   return (
-    <div className="bg-white sm:rounded-2xl sm:shadow-sm sm:border border-slate-200 p-4 sm:p-8">
+    <div className="bg-white sm:rounded-lg sm:shadow-sm sm:border border-slate-200 p-4 sm:p-8">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-slate-800">Kết nối Google</h1>

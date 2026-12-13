@@ -317,7 +317,7 @@ export default function EditOrderModal({ order, spreadsheetId, sheetTitle, rowNu
       )}
       {cameraOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/80 p-4" role="dialog" aria-modal="true" aria-label="Chụp ảnh chứng từ">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-4 shadow-xl">
+          <div className="w-full max-w-lg rounded-xl bg-white p-4 shadow-lg">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="font-semibold text-slate-800">Chụp ảnh chứng từ</h3>
               <button type="button" onClick={() => setCameraOpen(false)} className="text-xl text-slate-500 hover:text-slate-800" aria-label="Đóng camera">×</button>
@@ -347,7 +347,7 @@ function NewEvidenceImage({ file, onRemove }) {
   return (
     <div className="relative aspect-square overflow-hidden rounded-lg border border-blue-200 bg-slate-100">
       {url && <img src={url} alt={file.name} className="h-full w-full object-cover" />}
-      <button type="button" onClick={onRemove} className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-red-600 text-sm font-bold text-white" aria-label={`Loại ảnh ${file.name}`}>×</button>
+      <button type="button" onClick={onRemove} className="absolute right-0 top-0 flex h-10 w-10 items-center justify-center rounded-full bg-red-600 text-sm font-bold text-white" aria-label={`Loại ảnh ${file.name}`}>×</button>
     </div>
   );
 }
@@ -370,7 +370,7 @@ function EvidenceImage({ image, onRemove }) {
   return (
     <div className="relative aspect-square overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
       {url ? <img src={url} alt={image.name} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center px-2 text-center text-xs text-slate-500">{image.name}</div>}
-      <button type="button" onClick={onRemove} className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-red-600 text-sm font-bold text-white" aria-label={`Loại ảnh ${image.name}`}>×</button>
+      <button type="button" onClick={onRemove} className="absolute right-0 top-0 flex h-10 w-10 items-center justify-center rounded-full bg-red-600 text-sm font-bold text-white" aria-label={`Loại ảnh ${image.name}`}>×</button>
     </div>
   );
 }

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Procure Track — UI before / after</title>
+  <style>
+    :root { color-scheme: dark; --bg:#08090a; --surface:#0f1011; --elevated:#161719; --text:#f7f8f8; --muted:#9297a1; --border:rgba(255,255,255,.12); --accent:#5e6ad2; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font:14px/1.55 Inter,ui-sans-serif,system-ui,sans-serif; letter-spacing:-.011em; }
+    main { width:min(1200px,calc(100% - 48px)); margin:0 auto; padding:48px 0 72px; }
+    header { display:flex; justify-content:space-between; align-items:end; gap:24px; padding-bottom:32px; border-bottom:1px solid var(--border); }
+    h1,h2,p { margin:0; } h1 { font-size:clamp(28px,4vw,42px); line-height:1.1; letter-spacing:-.045em; } h2 { font-size:18px; }
+    .muted { color:var(--muted); max-width:65ch; }
+    .meta { color:var(--muted); text-align:right; font-variant-numeric:tabular-nums; }
+    section { margin-top:40px; } .section-head { display:flex; justify-content:space-between; align-items:baseline; gap:16px; margin-bottom:16px; }
+    .frames { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+    figure { margin:0; overflow:hidden; background:var(--surface); border:1px solid var(--border); border-radius:8px; }
+    figcaption { padding:12px 16px; border-bottom:1px solid var(--border); color:var(--muted); font-weight:600; }
+    img { display:block; width:100%; height:auto; background:#08090a; }
+    .changes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+    article { padding:20px; background:var(--surface); border:1px solid var(--border); border-radius:8px; }
+    article h3 { margin:0 0 8px; font-size:14px; } article p { color:var(--muted); }
+    code { color:#aeb5ff; font-family:Consolas,monospace; font-size:.9em; }
+    @media (max-width:720px) { main { width:min(100% - 32px,560px); padding-top:28px; } header,.section-head { display:block; } .meta { margin-top:12px; text-align:left; } .frames,.changes { grid-template-columns:1fr; } section { margin-top:28px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div><h1>Procure Track UI comparison</h1><p class="muted" style="margin-top:12px">Màn hình đăng nhập được capture ở cùng kích thước viewport trước và sau refactor theo Linear Precision.</p></div>
+      <p class="meta">Before → After<br>Desktop 1440×1000 · Mobile 390×844</p>
+    </header>
+
+    <section>
+      <div class="section-head"><h2>Desktop</h2><span class="muted">Cùng trạng thái chưa đăng nhập</span></div>
+      <div class="frames">
+        <figure><figcaption>Before — light / gradient / blue utility palette</figcaption><img src="before/login-desktop.png" alt="Giao diện đăng nhập trước khi sửa"></figure>
+        <figure><figcaption>After — dark semantic surfaces / single accent</figcaption><img src="after/login-desktop.png" alt="Giao diện đăng nhập sau khi sửa"></figure>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-head"><h2>Mobile</h2><span class="muted">Cùng viewport 390×844</span></div>
+      <div class="frames">
+        <figure><figcaption>Before</figcaption><img src="before/login-mobile.png" alt="Giao diện mobile trước khi sửa"></figure>
+        <figure><figcaption>After</figcaption><img src="after/login-mobile.png" alt="Giao diện mobile sau khi sửa"></figure>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-head"><h2>Đã thay đổi</h2><span class="muted">Áp dụng cho toàn bộ frontend</span></div>
+      <div class="changes">
+        <article><h3>Visual system</h3><p>Chuyển sang dark surface, semantic tokens, accent <code>#5e6ad2</code>, bỏ gradient và giảm card chrome.</p></article>
+        <article><h3>Interaction</h3><p>Chuẩn hóa <code>focus-visible</code>, duration 140ms, reduced-motion và trạng thái disabled rõ ràng.</p></article>
+        <article><h3>Accessibility</h3><p>Thêm label/input association, dialog labeling, Escape handling, focus trap/restore và table captions.</p></article>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

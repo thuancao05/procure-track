@@ -54,12 +54,12 @@ export default function Login({ onLogin }) {
   };
 
   const inputClass =
-    "w-full px-3 py-3 sm:py-2 bg-white border border-slate-300 rounded-lg text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500";
+    "w-full px-3 py-3 sm:py-2 bg-white border border-slate-300 rounded-md text-base sm:text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus)]";
 
   return (
     <div className="min-h-svh bg-slate-50 flex items-start sm:items-center justify-center sm:px-6 font-sans text-slate-800 text-left">
-      <div className="w-full max-w-md bg-white sm:rounded-2xl sm:shadow-sm sm:border border-slate-200">
-        <div className="bg-gradient-to-b from-blue-50 to-white px-4 pt-6 pb-2 sm:px-8 sm:pt-8 sm:rounded-t-2xl">
+      <div className="w-full max-w-md bg-white sm:rounded-lg sm:shadow-sm sm:border border-slate-200">
+        <div className="border-b border-slate-200 px-4 pt-6 pb-4 sm:px-8 sm:pt-8">
           <p className="text-sm font-semibold text-blue-600">Ghi Nhận Đơn Hàng</p>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-800 mt-1">Đăng nhập</h1>
           <p className="text-slate-500 text-xs sm:text-sm mt-1">Đăng nhập để ghi nhận đơn nhập hàng</p>
@@ -67,8 +67,9 @@ export default function Login({ onLogin }) {
 
         <form onSubmit={handleSubmit} className="p-4 sm:p-8 space-y-4">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1">Username</label>
+            <label htmlFor="login-username" className="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1">Username</label>
             <input
+              id="login-username"
               type="text"
               autoComplete="username"
               value={username}
@@ -79,9 +80,10 @@ export default function Login({ onLogin }) {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1">Mật khẩu</label>
+            <label htmlFor="login-password" className="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1">Mật khẩu</label>
             <div className="relative">
               <input
+                id="login-password"
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="current-password"
                 value={password}
@@ -108,7 +110,7 @@ export default function Login({ onLogin }) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-blue-500 hover:bg-blue-600 active:bg-blue-700 text-white font-medium text-base py-3.5 sm:py-3 px-4 rounded-xl shadow-sm transition duration-150 disabled:bg-blue-200"
+            className="w-full bg-blue-500 hover:bg-blue-600 active:bg-blue-700 text-white font-medium text-base py-3 sm:py-3 px-4 rounded-md shadow-sm transition focus-visible:ring-2 focus-visible:ring-[var(--color-focus)] disabled:opacity-50"
           >
             {loading ? '⏳ Đang đăng nhập...' : 'Đăng nhập'}
           </button>

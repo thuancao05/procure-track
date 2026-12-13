@@ -64,10 +64,10 @@ export default function ResetPassword() {
     }
   };
 
-  const inputClass = 'w-full px-3 py-3 bg-white border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500';
+  const inputClass = 'w-full px-3 py-3 bg-white border border-slate-300 rounded-md text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus)]';
   return (
     <div className="min-h-svh bg-slate-50 flex items-center justify-center px-4 font-sans text-slate-800">
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">
+      <div className="w-full max-w-md bg-white rounded-lg shadow-sm border border-slate-200 p-6 sm:p-8">
         <h1 className="text-2xl font-bold">Đặt lại mật khẩu</h1>
         <p className="text-sm text-slate-500 mt-2">Nhập mật khẩu mới cho tài khoản của bạn.</p>
         {success ? (

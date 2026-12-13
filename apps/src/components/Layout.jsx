@@ -83,6 +83,15 @@ export default function Layout({ user, onLogout }) {
     };
   }, [user.role]);
 
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') setMobileOpen(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
+
   const collapsed = Boolean(navState.collapsed); // desktop: thu gọn còn cột icon
   const groups = NAV_GROUPS.filter((g) => !g.admin || user.role === 'admin');
 
@@ -177,7 +186,7 @@ export default function Layout({ user, onLogout }) {
   return (
     <div className="min-h-svh bg-slate-50 font-sans text-slate-800 text-left">
       {/* Thanh trên cùng */}
-      <header className="bg-white/90 backdrop-blur text-slate-800 sticky top-0 z-30 border-b border-slate-200">
+      <header className="bg-white text-slate-800 sticky top-0 z-30 border-b border-slate-200">
         <div className="h-14 px-2 sm:px-4 flex items-center gap-2">
           <button
             type="button"
@@ -247,11 +256,11 @@ export default function Layout({ user, onLogout }) {
 
         {/* Drawer mobile */}
         {mobileOpen && (
-          <div className="lg:hidden fixed inset-0 z-40" role="dialog" aria-modal="true">
+          <div className="lg:hidden fixed inset-0 z-40" role="dialog" aria-modal="true" aria-labelledby="mobile-menu-title">
             <div className="absolute inset-0 bg-slate-900/40" onClick={closeMobile} />
-            <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-white shadow-xl overflow-y-auto pb-[env(safe-area-inset-bottom)]">
+            <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-white shadow-lg overflow-y-auto pb-[env(safe-area-inset-bottom)]">
               <div className="h-14 px-4 flex items-center justify-between border-b border-slate-100">
-                <p className="font-bold text-slate-800">Menu</p>
+                <p id="mobile-menu-title" className="font-bold text-slate-800">Menu</p>
                 <button
                   type="button"
                   onClick={closeMobile}
